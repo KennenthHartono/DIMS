@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DID Mock System — Decentralized Identity</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--surface:#0f1219;--surface2:#161b26;--surface3:#1d2535;
+  --border:#1e2a3a;--border2:#2a3a52;
+  --teal:#2dd4bf;--teal2:#14b8a6;--teal3:#0d9488;--teal-glow:rgba(45,212,191,0.15);
+  --purple:#a78bfa;--purple2:#8b5cf6;--purple3:#7c3aed;--purple-glow:rgba(167,139,250,0.15);
+  --success:#10b981;--danger:#f43f5e;--warn:#f59e0b;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#475569;
+  --mono:'Space Mono',monospace;--sans:'Syne',sans-serif;
+  --radius:10px;--radius-lg:16px;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;line-height:1.6;overflow-x:hidden;}
+
+/* PARTICLE CANVAS */
+#particle-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0.5;}
+
+/* HEADER */
+header{border-bottom:1px solid var(--border);padding:1.1rem 2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;background:rgba(8,11,16,0.88);backdrop-filter:blur(16px);z-index:100;}
+.logo-mark{width:36px;height:36px;background:linear-gradient(135deg,var(--teal),var(--purple));border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;flex-shrink:0;box-shadow:0 0 16px var(--teal-glow);}
+header h1{font-size:.95rem;font-weight:700;letter-spacing:-.01em;background:linear-gradient(90deg,var(--teal),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:12px;}
+.status-pill{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--text2);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px;}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 6px var(--teal);animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 6px var(--teal);}50%{opacity:.5;box-shadow:0 0 2px var(--teal);}}
+
+/* LAYOUT */
+.container{max-width:1100px;margin:0 auto;padding:2rem;position:relative;z-index:1;}
+
+/* IDENTITY DASHBOARD */
+.id-dashboard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;}
+.id-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--teal3),var(--purple3));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700;color:#fff;flex-shrink:0;border:2px solid var(--teal);box-shadow:0 0 16px var(--teal-glow);transition:all .4s;}
+.id-info{flex:1;min-width:0;}
+.id-label{font-size:11px;color:var(--text3);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px;}
+.id-did{font-family:var(--mono);font-size:12px;color:var(--teal);word-break:break-all;transition:all .3s;}
+.id-stats{display:flex;gap:20px;flex-shrink:0;}
+.stat-item{text-align:center;}
+.stat-num{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--text);line-height:1;}
+.stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+.stat-num.teal{color:var(--teal);}
+.stat-num.purple{color:var(--purple);}
+
+/* FLOW VISUALIZER */
+.flow-viz{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1.5rem;}
+.flow-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:1rem;}
+.flow-steps{display:flex;align-items:center;gap:0;}
+.flow-node{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;}
+.flow-node-circle{width:44px;height:44px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;font-weight:700;color:var(--text3);transition:all .5s;position:relative;background:var(--surface2);}
+.flow-node-circle.active{border-color:var(--teal);color:var(--teal);box-shadow:0 0 18px var(--teal-glow);background:rgba(45,212,191,.08);}
+.flow-node-circle.done{border-color:var(--success);color:var(--success);background:rgba(16,185,129,.08);}
+.flow-node-label{font-size:10px;color:var(--text3);text-align:center;transition:color .5s;}
+.flow-node.active .flow-node-label{color:var(--teal);}
+.flow-node.done .flow-node-label{color:var(--success);}
+.flow-connector{flex:1;height:2px;background:var(--border);position:relative;overflow:hidden;border-radius:2px;}
+.flow-connector-fill{position:absolute;top:0;left:0;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--purple));transition:width 0.8s ease;border-radius:2px;}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:5px;margin-bottom:2rem;overflow-x:auto;}
+.tab-btn{flex:1;min-width:130px;background:transparent;border:none;border-radius:9px;padding:.55rem .9rem;color:var(--text2);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all .25s;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}
+.tab-btn:hover{color:var(--text);background:var(--surface2);}
+.tab-btn.active{background:var(--surface2);color:var(--teal);border:1px solid var(--border2);box-shadow:0 0 12px var(--teal-glow);}
+.tab-panel{display:none;animation:fadeSlide .3s ease;}
+.tab-panel.active{display:block;}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.25rem;transition:border-color .3s;}
+.card:hover{border-color:var(--border2);}
+.card-title{font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.06em;text-transform:uppercase;margin-bottom:1rem;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:640px){.grid-2{grid-template-columns:1fr;}}
+
+/* FORM */
+label{display:block;font-size:12px;font-weight:600;color:var(--text2);letter-spacing:.04em;margin-bottom:6px;}
+input[type="text"],textarea,select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:12px;padding:.6rem .8rem;outline:none;transition:border .2s,box-shadow .2s;resize:vertical;}
+input[type="text"]:focus,textarea:focus,select:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-glow);}
+textarea{min-height:90px;line-height:1.5;}
+select{font-family:var(--sans);font-size:13px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:2rem;}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.6rem 1.2rem;border-radius:var(--radius);border:none;font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:all .18s;letter-spacing:.01em;position:relative;overflow:hidden;}
+.btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,0);transition:background .18s;}
+.btn:hover::after{background:rgba(255,255,255,.06);}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:linear-gradient(135deg,var(--teal3),var(--purple3));color:#fff;box-shadow:0 0 18px var(--teal-glow);}
+.btn-primary:hover{box-shadow:0 0 28px var(--teal-glow);}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2);}
+.btn-secondary:hover{border-color:var(--teal);color:var(--teal);}
+.btn-full{width:100%;justify-content:center;margin-top:1rem;}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem;}
+.form-group{margin-bottom:1rem;}
+
+/* CODE / OUTPUT */
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;font-family:var(--mono);font-size:11.5px;line-height:1.7;color:var(--text2);word-break:break-all;white-space:pre-wrap;max-height:220px;overflow-y:auto;position:relative;}
+.code-block.lg{max-height:320px;}
+.code-block.typed-target{color:var(--teal);}
+
+/* TYPED CURSOR */
+.typed-cursor{display:inline-block;width:2px;height:1em;background:var(--teal);animation:blink .7s step-end infinite;vertical-align:text-bottom;margin-left:1px;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* KEY VALUE */
+.key-value{display:grid;grid-template-columns:130px 1fr;gap:6px 16px;font-family:var(--mono);font-size:11.5px;}
+.kv-key{color:var(--text3);}
+.kv-val{color:var(--text);word-break:break-all;}
+.kv-val.teal{color:var(--teal);}
+.kv-val.purple{color:var(--purple);}
+.kv-val.success{color:var(--success);}
+.kv-val.danger{color:var(--danger);}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-family:var(--mono);font-size:11px;font-weight:700;}
+.badge-teal{background:rgba(45,212,191,.1);color:var(--teal);border:1px solid rgba(45,212,191,.25);}
+.badge-purple{background:rgba(167,139,250,.1);color:var(--purple);border:1px solid rgba(167,139,250,.25);}
+.badge-success{background:rgba(16,185,129,.1);color:var(--success);border:1px solid rgba(16,185,129,.25);}
+.badge-danger{background:rgba(244,63,94,.1);color:var(--danger);border:1px solid rgba(244,63,94,.25);}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;}
+
+/* RESULT */
+.result-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.copy-btn{background:none;border:1px solid var(--border2);color:var(--text2);font-size:11px;font-family:var(--mono);padding:3px 10px;border-radius:6px;cursor:pointer;transition:all .15s;}
+.copy-btn:hover{color:var(--teal);border-color:var(--teal);}
+
+/* SECTION LABEL */
+.section-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* TAG */
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(45,212,191,.1);color:var(--teal);border:1px solid rgba(45,212,191,.2);margin-left:6px;vertical-align:middle;}
+.tag.danger{background:rgba(244,63,94,.1);color:var(--danger);border-color:rgba(244,63,94,.2);}
+
+/* ALERT */
+.alert{border-radius:var(--radius);padding:.75rem 1rem;font-family:var(--mono);font-size:12px;margin-top:.75rem;display:flex;align-items:flex-start;gap:10px;}
+.alert-success{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.25);color:var(--success);}
+.alert-danger{background:rgba(244,63,94,.07);border:1px solid rgba(244,63,94,.25);color:var(--danger);}
+.alert-info{background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.25);color:var(--teal);}
+
+/* LOADING OVERLAY */
+.gen-overlay{position:absolute;inset:0;background:rgba(8,11,16,.95);border-radius:var(--radius-lg);z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;backdrop-filter:blur(4px);}
+.gen-overlay .gen-title{font-family:var(--mono);font-size:13px;color:var(--teal);}
+.gen-steps-list{display:flex;flex-direction:column;gap:8px;min-width:260px;}
+.gen-step-row{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;color:var(--text3);transition:color .3s;}
+.gen-step-row.active{color:var(--teal);}
+.gen-step-row.done{color:var(--success);}
+.gen-step-icon{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;transition:all .3s;}
+.gen-step-row.active .gen-step-icon{border-color:var(--teal);color:var(--teal);}
+.gen-step-row.done .gen-step-icon{border-color:var(--success);color:var(--success);background:rgba(16,185,129,.1);}
+.ring-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--teal);border-right-color:var(--purple);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* STEPS */
+.steps{display:flex;flex-direction:column;gap:4px;}
+.step{display:flex;align-items:flex-start;gap:12px;padding:.6rem 0;border-bottom:1px solid var(--border);}
+.step:last-child{border-bottom:none;}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--surface2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;font-weight:700;color:var(--teal);flex-shrink:0;margin-top:2px;}
+.step-info{flex:1;}
+.step-title{font-size:13px;font-weight:600;margin-bottom:2px;}
+.step-desc{font-family:var(--mono);font-size:11px;color:var(--text2);word-break:break-all;}
+
+/* WEB DOMAIN */
+#web-domain-group{display:none;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--teal3);}
+</style>
+</head>
+<body>
+
+<canvas id="particle-canvas"></canvas>
+
+<header>
+  <div class="logo-mark">DID</div>
+  <h1>Decentralized Identity Mock System</h1>
+  <div class="header-right">
+    <div class="status-pill"><span class="status-dot"></span>Web Crypto API</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- IDENTITY DASHBOARD -->
+  <div class="id-dashboard" id="id-dashboard">
+    <div class="id-avatar" id="id-avatar">?</div>
+    <div class="id-info">
+      <div class="id-label">Active DID Identity</div>
+      <div class="id-did" id="id-did-display">No identity generated yet — go to Identity tab</div>
+    </div>
+    <div class="id-stats">
+      <div class="stat-item"><div class="stat-num teal" id="stat-signs">0</div><div class="stat-label">Signs</div></div>
+      <div class="stat-item"><div class="stat-num purple" id="stat-tokens">0</div><div class="stat-label">Tokens</div></div>
+      <div class="stat-item"><div class="stat-num" id="stat-verified">0</div><div class="stat-label">Verified</div></div>
+    </div>
+  </div>
+
+  <!-- FLOW VISUALIZER -->
+  <div class="flow-viz">
+    <div class="flow-title">Identity Flow</div>
+    <div class="flow-steps">
+      <div class="flow-node" id="flow-identity">
+        <div class="flow-node-circle" id="fc-identity">ID</div>
+        <div class="flow-node-label">Generate</div>
+      </div>
+      <div class="flow-connector"><div class="flow-connector-fill" id="fconn-1"></div></div>
+      <div class="flow-node" id="flow-sign">
+        <div class="flow-node-circle" id="fc-sign">SIG</div>
+        <div class="flow-node-label">Sign</div>
+      </div>
+      <div class="flow-connector"><div class="flow-connector-fill" id="fconn-2"></div></div>
+      <div class="flow-node" id="flow-verify">
+        <div class="flow-node-circle" id="fc-verify">VRF</div>
+        <div class="flow-node-label">Verify</div>
+      </div>
+      <div class="flow-connector"><div class="flow-connector-fill" id="fconn-3"></div></div>
+      <div class="flow-node" id="flow-jwt">
+        <div class="flow-node-circle" id="fc-jwt">JWT</div>
+        <div class="flow-node-label">Token</div>
+      </div>
+      <div class="flow-connector"><div class="flow-connector-fill" id="fconn-4"></div></div>
+      <div class="flow-node" id="flow-doc">
+        <div class="flow-node-circle" id="fc-doc">DOC</div>
+        <div class="flow-node-label">Document</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <nav class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="identity">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M2 14c0-3.314 2.686-5 6-5s6 1.686 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Identity
+    </button>
+    <button class="tab-btn" data-tab="sign">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 9l2 2 4-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/></svg>
+      Sign & Verify
+    </button>
+    <button class="tab-btn" data-tab="jwt">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M8 2v4M8 10v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+      JWT Token
+    </button>
+    <button class="tab-btn" data-tab="did-doc">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="1" width="10" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 5h5M5 8h5M5 11h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      DID Document
+    </button>
+  </nav>
+
+  <!-- ═══ TAB 1: IDENTITY ═══ -->
+  <div class="tab-panel active" id="tab-identity">
+    <div class="card" style="position:relative;" id="gen-card">
+      <div class="card-title">Generate Key Pair</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Algorithm</label>
+          <select id="key-algo">
+            <option value="ECDSA-P256">ECDSA — P-256 (default)</option>
+            <option value="ECDSA-P384">ECDSA — P-384</option>
+            <option value="RSA-PSS">RSA-PSS — 2048 bit</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>DID Method</label>
+          <select id="did-method">
+            <option value="key">did:key</option>
+            <option value="web">did:web</option>
+            <option value="example">did:example</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" id="btn-generate">Generate Identity</button>
+    </div>
+
+    <div id="identity-result" style="display:none">
+      <div class="section-label">Generated DID</div>
+      <div class="card">
+        <div class="result-header">
+          <span class="badge badge-teal"><span class="dot"></span> Active</span>
+          <button class="copy-btn" onclick="copyText('did-display')">Copy DID</button>
+        </div>
+        <div class="code-block typed-target" id="did-display" style="font-size:13px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="section-label">Public Key <span class="tag">JWK</span></div>
+          <div class="card" style="padding:1rem">
+            <div class="result-header" style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--text2)">publicKey</span>
+              <button class="copy-btn" onclick="copyText('pub-key-display')">Copy</button>
+            </div>
+            <div class="code-block" id="pub-key-display" style="max-height:180px"></div>
+          </div>
+        </div>
+        <div>
+          <div class="section-label">Private Key <span class="tag danger">SECRET</span></div>
+          <div class="card" style="padding:1rem">
+            <div class="result-header" style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--danger)">Keep this safe!</span>
+              <button class="copy-btn" onclick="copyText('priv-key-display')">Copy</button>
+            </div>
+            <div class="code-block" id="priv-key-display" style="max-height:180px;color:var(--danger)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Key Metadata</div>
+      <div class="card">
+        <div class="key-value" id="key-meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 2: SIGN & VERIFY ═══ -->
+  <div class="tab-panel" id="tab-sign">
+    <div class="card">
+      <div class="card-title">Sign Message</div>
+      <div class="form-group">
+        <label>Message to Sign</label>
+        <textarea id="sign-message">Hello, Decentralized World! This message is signed by my DID identity.</textarea>
+      </div>
+      <div class="form-group">
+        <label>Private Key (JWK) <span class="tag danger">from Identity tab</span></label>
+        <textarea id="sign-privkey" placeholder='{"kty":"EC","crv":"P-256",...}' style="min-height:70px;"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Algorithm</label>
+        <select id="sign-algo">
+          <option value="ECDSA-P256">ECDSA — P-256</option>
+          <option value="ECDSA-P384">ECDSA — P-384</option>
+          <option value="RSA-PSS">RSA-PSS</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full" id="btn-sign">Sign Message</button>
+    </div>
+
+    <div id="sign-result" style="display:none">
+      <div class="section-label">Signature</div>
+      <div class="card">
+        <div class="result-header">
+          <span class="badge badge-purple"><span class="dot"></span> Signed</span>
+          <button class="copy-btn" onclick="copyText('sig-display')">Copy Signature</button>
+        </div>
+        <div class="code-block typed-target" id="sig-display"></div>
+      </div>
+      <div class="steps" id="sign-steps"></div>
+    </div>
+
+    <div style="margin-top:1.5rem">
+      <div class="section-label">Verify Signature</div>
+      <div class="card">
+        <div class="card-title">Verification</div>
+        <div class="form-group"><label>Original Message</label><textarea id="verify-message" placeholder="Original message..."></textarea></div>
+        <div class="form-group"><label>Signature (Base64url)</label><textarea id="verify-sig" placeholder="Paste signature here..."></textarea></div>
+        <div class="form-group"><label>Public Key (JWK)</label><textarea id="verify-pubkey" placeholder='Paste JWK public key...' style="min-height:70px;"></textarea></div>
+        <div class="form-group"><label>Algorithm</label>
+          <select id="verify-algo">
+            <option value="ECDSA-P256">ECDSA — P-256</option>
+            <option value="ECDSA-P384">ECDSA — P-384</option>
+            <option value="RSA-PSS">RSA-PSS</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary btn-full" id="btn-verify">Verify Signature</button>
+      </div>
+      <div id="verify-result"></div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 3: JWT ═══ -->
+  <div class="tab-panel" id="tab-jwt">
+    <div class="card">
+      <div class="card-title">Issue JWT-like Token</div>
+      <div class="grid-2">
+        <div class="form-group"><label>Issuer (iss)</label><input type="text" id="jwt-iss" placeholder="did:key:z6Mk..." /></div>
+        <div class="form-group"><label>Subject (sub)</label><input type="text" id="jwt-sub" placeholder="did:key:z6Mk..." /></div>
+        <div class="form-group"><label>Audience (aud)</label><input type="text" id="jwt-aud" placeholder="https://app.example.com" value="https://app.example.com" /></div>
+        <div class="form-group"><label>Expires In</label>
+          <select id="jwt-exp">
+            <option value="3600">1 Hour</option>
+            <option value="86400" selected>24 Hours</option>
+            <option value="604800">7 Days</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Custom Claims (JSON)</label>
+        <textarea id="jwt-claims" style="min-height:70px;">{"role":"admin","email":"alice@example.com"}</textarea>
+      </div>
+      <div class="form-group"><label>Private Key (JWK)</label>
+        <textarea id="jwt-privkey" placeholder='Paste your JWK private key...' style="min-height:70px;"></textarea>
+      </div>
+      <div class="form-group"><label>Algorithm</label>
+        <select id="jwt-algo">
+          <option value="ECDSA-P256">ES256 — ECDSA P-256</option>
+          <option value="ECDSA-P384">ES384 — ECDSA P-384</option>
+          <option value="RSA-PSS">PS256 — RSA-PSS</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full" id="btn-jwt">Issue Token</button>
+    </div>
+
+    <div id="jwt-result" style="display:none">
+      <div class="section-label">JWT Token</div>
+      <div class="card">
+        <div class="result-header">
+          <span class="badge badge-success"><span class="dot"></span> Issued</span>
+          <button class="copy-btn" onclick="copyText('jwt-display')">Copy Token</button>
+        </div>
+        <div class="code-block typed-target" id="jwt-display" style="font-size:11px;color:var(--purple);"></div>
+      </div>
+      <div class="grid-2">
+        <div><div class="section-label">Header</div><div class="card" style="padding:1rem"><div class="code-block" id="jwt-header-display" style="max-height:120px;"></div></div></div>
+        <div><div class="section-label">Payload</div><div class="card" style="padding:1rem"><div class="code-block" id="jwt-payload-display" style="max-height:120px;"></div></div></div>
+      </div>
+      <div class="section-label">Verify Token</div>
+      <div class="card">
+        <div class="form-group"><label>Public Key to Verify Against (JWK)</label>
+          <textarea id="jwt-verify-pubkey" style="min-height:70px;" placeholder='Paste JWK public key...'></textarea>
+        </div>
+        <div class="form-group"><label>Algorithm</label>
+          <select id="jwt-verify-algo">
+            <option value="ECDSA-P256">ES256 — ECDSA P-256</option>
+            <option value="ECDSA-P384">ES384 — ECDSA P-384</option>
+            <option value="RSA-PSS">PS256 — RSA-PSS</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary btn-full" id="btn-verify-jwt">Verify JWT</button>
+        <div id="jwt-verify-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 4: DID DOCUMENT ═══ -->
+  <div class="tab-panel" id="tab-did-doc">
+    <div class="card">
+      <div class="card-title">Generate DID Document</div>
+      <div class="grid-2">
+        <div class="form-group"><label>DID Method</label>
+          <select id="doc-method">
+            <option value="key">did:key</option>
+            <option value="web">did:web</option>
+            <option value="example">did:example</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Key Type</label>
+          <select id="doc-keytype">
+            <option value="ECDSA-P256">EC — P-256 (JsonWebKey2020)</option>
+            <option value="ECDSA-P384">EC — P-384 (JsonWebKey2020)</option>
+            <option value="RSA-PSS">RSA — 2048 (JsonWebKey2020)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Controller (optional)</label><input type="text" id="doc-controller" placeholder="Leave blank for self-controller" /></div>
+      <div class="form-group" id="web-domain-group"><label>Domain (for did:web)</label><input type="text" id="doc-domain" placeholder="example.com" /></div>
+      <div class="form-group"><label>Service Endpoints (JSON array)</label>
+        <textarea id="doc-services" style="min-height:80px;">[{"id":"#linked-domain","type":"LinkedDomains","serviceEndpoint":"https://example.com"}]</textarea>
+      </div>
+      <button class="btn btn-primary btn-full" id="btn-doc">Generate DID Document</button>
+    </div>
+
+    <div id="doc-result" style="display:none">
+      <div class="section-label">DID Document</div>
+      <div class="card">
+        <div class="result-header">
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="badge badge-success"><span class="dot"></span> Valid</span>
+            <span class="badge badge-teal">W3C DID Core 1.0</span>
+          </div>
+          <button class="copy-btn" onclick="copyText('doc-display')">Copy JSON</button>
+        </div>
+        <div class="code-block lg" id="doc-display"></div>
+      </div>
+      <div class="section-label">Resolution Summary</div>
+      <div class="card"><div class="key-value" id="doc-meta"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══ PARTICLE SYSTEM ═══
+(function(){
+  const canvas = document.getElementById('particle-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles=[], animFrame;
+
+  const TEAL='rgba(45,212,191,';
+  const PURPLE='rgba(167,139,250,';
+  const NODE_COUNT = 55;
+
+  function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+
+  function mkParticle(){
+    return {
+      x:Math.random()*W, y:Math.random()*H,
+      vx:(Math.random()-.5)*.35, vy:(Math.random()-.5)*.35,
+      r:Math.random()*2+1,
+      color:Math.random()>.5?TEAL:PURPLE,
+      alpha:Math.random()*.5+.1
+    };
+  }
+
+  function init(){resize();particles=[];for(let i=0;i<NODE_COUNT;i++)particles.push(mkParticle());}
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    for(let i=0;i<particles.length;i++){
+      const p=particles[i];
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>W)p.vx*=-1;
+      if(p.y<0||p.y>H)p.vy*=-1;
+
+      // draw connections
+      for(let j=i+1;j<particles.length;j++){
+        const q=particles[j];
+        const dx=p.x-q.x, dy=p.y-q.y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<130){
+          const alpha=(1-dist/130)*0.12;
+          ctx.beginPath();
+          ctx.strokeStyle=p.color+alpha+')';
+          ctx.lineWidth=.6;
+          ctx.moveTo(p.x,p.y);
+          ctx.lineTo(q.x,q.y);
+          ctx.stroke();
+        }
+      }
+
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.color+p.alpha+')';
+      ctx.fill();
+    }
+    animFrame=requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize',()=>{resize();});
+  init(); draw();
+})();
+
+// ═══ UTILITIES ═══
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let statSigns=0, statTokens=0, statVerified=0;
+
+function b64uEncode(buf){
+  return btoa(String.fromCharCode(...new Uint8Array(buf)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64uDecode(str){
+  str=str.replace(/-/g,'+').replace(/_/g,'/');
+  const pad=str.length%4?'='.repeat(4-str.length%4):'';
+  const bin=atob(str+pad);
+  const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return arr.buffer;
+}
+function copyText(id){
+  const el=$(id);
+  navigator.clipboard.writeText(el.textContent.trim()).then(()=>{
+    const b=el.parentElement.querySelector('.copy-btn');
+    if(b){const t=b.textContent;b.textContent='Copied!';setTimeout(()=>b.textContent=t,1500);}
+  });
+}
+function formatJSON(obj){return JSON.stringify(obj,null,2);}
+
+function algoParams(algo){
+  if(algo==='ECDSA-P256')return{gen:{name:'ECDSA',namedCurve:'P-256'},sign:{name:'ECDSA',hash:'SHA-256'},use:['sign','verify'],alg:'ES256'};
+  if(algo==='ECDSA-P384')return{gen:{name:'ECDSA',namedCurve:'P-384'},sign:{name:'ECDSA',hash:'SHA-384'},use:['sign','verify'],alg:'ES384'};
+  if(algo==='RSA-PSS')return{gen:{name:'RSA-PSS',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},sign:{name:'RSA-PSS',saltLength:32},use:['sign','verify'],alg:'PS256'};
+}
+
+function generateDID(method,pubJwk){
+  const id=b64uEncode(enc.encode(JSON.stringify({kty:pubJwk.kty,crv:pubJwk.crv,x:pubJwk.x,y:pubJwk.y,n:pubJwk.n,e:pubJwk.e}).replace(/undefined/g,'').replace(/,"[a-z]+":[a-z]+/g,'')));
+  const short=id.replace(/[^a-zA-Z0-9]/g,'').substring(0,32);
+  const prefixes={key:'did:key:z6Mk',web:'did:web:example.com:users:',example:'did:example:'};
+  return(prefixes[method]||'did:key:z6Mk')+short;
+}
+
+function renderKV(containerId,rows){
+  $(containerId).innerHTML=rows.map(([k,v,cls])=>
+    `<span class="kv-key">${k}</span><span class="kv-val ${cls||''}">${v}</span>`
+  ).join('');
+}
+
+// ═══ TYPED EFFECT ═══
+function typeText(el, text, speed=8, cb){
+  el.textContent='';
+  const cursor=document.createElement('span');
+  cursor.className='typed-cursor';
+  el.appendChild(cursor);
+  let i=0;
+  const tick=()=>{
+    if(i<=text.length){
+      el.textContent=text.substring(0,i);
+      el.appendChild(cursor);
+      i++;
+      setTimeout(tick, speed);
+    } else {
+      cursor.remove();
+      if(cb)cb();
+    }
+  };
+  tick();
+}
+
+function typeTextFast(el, text, cb){typeText(el,text,2,cb);}
+
+// ═══ FLOW VISUALIZER STATE ═══
+function setFlowNode(nodeId, state){
+  const circle=document.getElementById('fc-'+nodeId);
+  const node=document.getElementById('flow-'+nodeId);
+  if(!circle)return;
+  circle.className='flow-node-circle'+(state?' '+state:'');
+  node.className='flow-node'+(state?' '+state:'');
+}
+
+function setFlowConnector(id, filled){
+  const el=document.getElementById('fconn-'+id);
+  if(el)el.style.width=filled?'100%':'0';
+}
+
+// ═══ TABS ═══
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const t=btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-'+t).classList.add('active');
+  });
+});
+
+// ═══ DOMAIN TOGGLE ═══
+$('doc-method').addEventListener('change',e=>{
+  $('web-domain-group').style.display=e.target.value==='web'?'':'none';
+});
+
+// ═══ LOADING OVERLAY ═══
+function showGenOverlay(steps, onDone){
+  const card=$('gen-card');
+  const overlay=document.createElement('div');
+  overlay.className='gen-overlay';
+
+  const spinner=document.createElement('div');
+  spinner.className='ring-spinner';
+
+  const title=document.createElement('div');
+  title.className='gen-title';
+  title.textContent='Generating cryptographic keys...';
+
+  const list=document.createElement('div');
+  list.className='gen-steps-list';
+
+  const stepEls=steps.map((s,i)=>{
+    const row=document.createElement('div');
+    row.className='gen-step-row';
+    row.innerHTML=`<div class="gen-step-icon">${i+1}</div><span>${s}</span>`;
+    list.appendChild(row);
+    return row;
+  });
+
+  overlay.appendChild(spinner);
+  overlay.appendChild(title);
+  overlay.appendChild(list);
+  card.appendChild(overlay);
+
+  let idx=0;
+  function nextStep(){
+    if(idx>0)stepEls[idx-1].className='gen-step-row done';
+    if(idx<stepEls.length){
+      stepEls[idx].className='gen-step-row active';
+      idx++;
+      setTimeout(nextStep, 380);
+    } else {
+      spinner.style.borderTopColor='var(--success)';
+      title.textContent='Identity generated!';
+      title.style.color='var(--success)';
+      setTimeout(()=>{overlay.remove();if(onDone)onDone();},400);
+    }
+  }
+  setTimeout(nextStep,100);
+  return overlay;
+}
+
+// ═══ IDENTITY GENERATE ═══
+$('btn-generate').addEventListener('click',async()=>{
+  const algo=$('key-algo').value;
+  const method=$('did-method').value;
+  const params=algoParams(algo);
+
+  showGenOverlay([
+    'Initializing Web Crypto API',
+    'Generating '+params.alg+' key pair',
+    'Exporting public key (JWK)',
+    'Exporting private key (JWK)',
+    'Computing DID identifier',
+    'Finalizing identity'
+  ], async()=>{
+    try{
+      const pair=await crypto.subtle.generateKey(params.gen,true,params.use);
+      const pubJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
+      const privJwk=await crypto.subtle.exportKey('jwk',pair.privateKey);
+      pubJwk.use='sig'; pubJwk.alg=params.alg;
+      privJwk.use='sig'; privJwk.alg=params.alg;
+
+      const did=generateDID(method,pubJwk);
+
+      // Update dashboard
+      $('id-did-display').textContent=did;
+      $('id-avatar').textContent=params.alg.substring(0,2);
+      $('id-avatar').style.boxShadow='0 0 24px var(--teal-glow)';
+
+      // Typed output
+      $('identity-result').style.display='';
+      typeText($('did-display'),did,6,()=>{
+        typeTextFast($('pub-key-display'),formatJSON(pubJwk),()=>{
+          typeTextFast($('priv-key-display'),formatJSON(privJwk));
+        });
+      });
+
+      renderKV('key-meta',[
+        ['DID Method',method,'teal'],
+        ['Key Type',pubJwk.kty,''],
+        ['Curve',pubJwk.crv||'RSA-2048',''],
+        ['Algorithm',params.alg,'purple'],
+        ['Key Use','sig (signing)',''],
+        ['Extractable','true','success'],
+        ['Created',new Date().toISOString(),''],
+      ]);
+
+      // Auto-fill
+      $('sign-privkey').value=formatJSON(privJwk);
+      $('jwt-privkey').value=formatJSON(privJwk);
+      $('jwt-iss').value=did;
+      $('jwt-sub').value=did;
+      $('sign-algo').value=algo;
+      $('jwt-algo').value=algo;
+
+      window._lastPubJwk=pubJwk;
+      window._lastPrivJwk=privJwk;
+      window._lastDID=did;
+      window._lastAlgo=algo;
+
+      // Flow
+      setFlowNode('identity','done');
+      setFlowConnector(1,true);
+
+    } catch(e){alert('Error: '+e.message);}
+  });
+});
+
+// ═══ SIGN ═══
+$('btn-sign').addEventListener('click',async()=>{
+  const message=$('sign-message').value;
+  const privRaw=$('sign-privkey').value.trim();
+  const algo=$('sign-algo').value;
+  if(!message||!privRaw){alert('Please fill in message and private key.');return;}
+  try{
+    const privJwk=JSON.parse(privRaw);
+    const params=algoParams(algo);
+    const privKey=await crypto.subtle.importKey('jwk',privJwk,params.gen,false,['sign']);
+    const msgBuf=enc.encode(message);
+    const sigBuf=await crypto.subtle.sign(params.sign,privKey,msgBuf);
+    const sig=b64uEncode(sigBuf);
+
+    $('sign-result').style.display='';
+    typeText($('sig-display'),sig,3);
+
+    const steps=[
+      {n:1,title:'Encode Message',desc:'UTF-8 → ArrayBuffer: '+Array.from(enc.encode(message)).slice(0,8).map(b=>'0x'+b.toString(16).padStart(2,'0')).join(' ')+' ...'},
+      {n:2,title:'Import Private Key',desc:'JWK → CryptoKey via SubtleCrypto.importKey()'},
+      {n:3,title:'Sign with '+params.alg,desc:'SubtleCrypto.sign() → ArrayBuffer ['+sigBuf.byteLength+' bytes]'},
+      {n:4,title:'Encode Signature',desc:'ArrayBuffer → Base64url: '+sig.substring(0,32)+'...'},
+    ];
+    $('sign-steps').innerHTML=steps.map(s=>`
+      <div class="step">
+        <div class="step-num">${s.n}</div>
+        <div class="step-info">
+          <div class="step-title">${s.title}</div>
+          <div class="step-desc">${s.desc}</div>
+        </div>
+      </div>`).join('');
+
+    $('verify-message').value=message;
+    $('verify-sig').value=sig;
+    if(window._lastPubJwk)$('verify-pubkey').value=formatJSON(window._lastPubJwk);
+    $('verify-algo').value=algo;
+    if(window._lastPubJwk)$('jwt-verify-pubkey').value=formatJSON(window._lastPubJwk);
+
+    statSigns++;
+    $('stat-signs').textContent=statSigns;
+    setFlowNode('sign','done');
+    setFlowConnector(2,true);
+
+  } catch(e){alert('Sign error: '+e.message);}
+});
+
+// ═══ VERIFY ═══
+$('btn-verify').addEventListener('click',async()=>{
+  const message=$('verify-message').value;
+  const sigStr=$('verify-sig').value.trim();
+  const pubRaw=$('verify-pubkey').value.trim();
+  const algo=$('verify-algo').value;
+  if(!message||!sigStr||!pubRaw){$('verify-result').innerHTML='<div class="alert alert-danger">⚠ Fill all fields.</div>';return;}
+  try{
+    const pubJwk=JSON.parse(pubRaw);
+    const params=algoParams(algo);
+    const pubKey=await crypto.subtle.importKey('jwk',pubJwk,params.gen,false,['verify']);
+    const sigBuf=b64uDecode(sigStr);
+    const msgBuf=enc.encode(message);
+    const valid=await crypto.subtle.verify(params.sign,pubKey,sigBuf,msgBuf);
+    $('verify-result').innerHTML=valid
+      ?'<div class="alert alert-success">✓ Signature is VALID — the message was signed by the owner of this public key.</div>'
+      :'<div class="alert alert-danger">✗ Signature is INVALID — signature does not match this key or the message was tampered.</div>';
+    statVerified++;
+    $('stat-verified').textContent=statVerified;
+    if(valid){setFlowNode('verify','done');setFlowConnector(3,true);}
+  } catch(e){$('verify-result').innerHTML=`<div class="alert alert-danger">Error: ${e.message}</div>`;}
+});
+
+// ═══ JWT ═══
+$('btn-jwt').addEventListener('click',async()=>{
+  const iss=$('jwt-iss').value.trim()||'did:example:issuer';
+  const sub=$('jwt-sub').value.trim()||'did:example:subject';
+  const aud=$('jwt-aud').value.trim();
+  const exp=parseInt($('jwt-exp').value);
+  const algo=$('jwt-algo').value;
+  const privRaw=$('jwt-privkey').value.trim();
+  let claims={};
+  try{claims=JSON.parse($('jwt-claims').value||'{}');}catch(e){alert('Invalid custom claims JSON');return;}
+  if(!privRaw){alert('Please paste a private key.');return;}
+  try{
+    const privJwk=JSON.parse(privRaw);
+    const params=algoParams(algo);
+    const now=Math.floor(Date.now()/1000);
+    const header={alg:params.alg,typ:'JWT',kid:iss+'#key-1'};
+    const payload={iss,sub,aud,iat:now,exp:now+exp,jti:b64uEncode(crypto.getRandomValues(new Uint8Array(16))),...claims};
+    const headerB64=b64uEncode(enc.encode(JSON.stringify(header)));
+    const payloadB64=b64uEncode(enc.encode(JSON.stringify(payload)));
+    const signingInput=headerB64+'.'+payloadB64;
+    const privKey=await crypto.subtle.importKey('jwk',privJwk,params.gen,false,['sign']);
+    const sigBuf=await crypto.subtle.sign(params.sign,privKey,enc.encode(signingInput));
+    const sigB64=b64uEncode(sigBuf);
+    const token=signingInput+'.'+sigB64;
+
+    $('jwt-result').style.display='';
+    typeText($('jwt-display'),token,1);
+    $('jwt-header-display').textContent=formatJSON(header);
+    $('jwt-payload-display').textContent=formatJSON({...payload,iat:payload.iat+' ('+new Date(payload.iat*1000).toISOString()+')',exp:payload.exp+' ('+new Date(payload.exp*1000).toISOString()+')'});
+
+    window._lastToken=token;
+    statTokens++;
+    $('stat-tokens').textContent=statTokens;
+    setFlowNode('jwt','done');
+    setFlowConnector(4,true);
+
+  } catch(e){alert('JWT error: '+e.message);}
+});
+
+$('btn-verify-jwt').addEventListener('click',async()=>{
+  const token=$('jwt-display')?$('jwt-display').textContent.trim():'';
+  const pubRaw=$('jwt-verify-pubkey').value.trim();
+  const algo=$('jwt-verify-algo').value;
+  if(!token||!pubRaw){$('jwt-verify-result').innerHTML='<div class="alert alert-danger">Fill public key field.</div>';return;}
+  try{
+    const parts=token.split('.');
+    if(parts.length!==3)throw new Error('Invalid token format');
+    const pubJwk=JSON.parse(pubRaw);
+    const params=algoParams(algo);
+    const pubKey=await crypto.subtle.importKey('jwk',pubJwk,params.gen,false,['verify']);
+    const sigInput=parts[0]+'.'+parts[1];
+    const sigBuf=b64uDecode(parts[2]);
+    const valid=await crypto.subtle.verify(params.sign,pubKey,sigBuf,enc.encode(sigInput));
+    const payload=JSON.parse(new TextDecoder().decode(b64uDecode(parts[1])));
+    const now2=Math.floor(Date.now()/1000);
+    const expired=payload.exp&&payload.exp<now2;
+    $('jwt-verify-result').innerHTML=valid
+      ?`<div class="alert alert-${expired?'warn':'success'}">${expired?'⚠ Signature VALID but token EXPIRED since '+new Date(payload.exp*1000).toISOString():'✓ Token is VALID — signature verified, not expired.'}</div>`
+      :'<div class="alert alert-danger">✗ Token INVALID — signature verification failed.</div>';
+    statVerified++;
+    $('stat-verified').textContent=statVerified;
+  }catch(e){$('jwt-verify-result').innerHTML=`<div class="alert alert-danger">Error: ${e.message}</div>`;}
+});
+
+// ═══ DID DOCUMENT ═══
+$('btn-doc').addEventListener('click',async()=>{
+  const method=$('doc-method').value;
+  const keyType=$('doc-keytype').value;
+  const controller=$('doc-controller').value.trim();
+  const domain=$('doc-domain').value.trim()||'example.com';
+  let services=[];
+  try{services=JSON.parse($('doc-services').value||'[]');}catch(e){alert('Invalid services JSON');return;}
+  try{
+    const params=algoParams(keyType);
+    const pair=await crypto.subtle.generateKey(params.gen,true,params.use);
+    const pubJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
+    const privJwk=await crypto.subtle.exportKey('jwk',pair.privateKey);
+    pubJwk.use='sig'; pubJwk.alg=params.alg;
+    const id=generateDID(method,pubJwk);
+    const ctrl=controller||id;
+    const doc={
+      "@context":["https://www.w3.org/ns/did/v1","https://w3id.org/security/suites/jws-2020/v1"],
+      "id":id,"controller":ctrl,
+      "verificationMethod":[{"id":id+"#key-1","type":"JsonWebKey2020","controller":ctrl,"publicKeyJwk":pubJwk}],
+      "authentication":[id+"#key-1"],"assertionMethod":[id+"#key-1"],
+      "keyAgreement":[],"capabilityInvocation":[id+"#key-1"],"capabilityDelegation":[id+"#key-1"],
+      "service":services.map((s,i)=>({
+        "id":id+(s.id||'#service-'+i),"type":s.type||"LinkedDomains","serviceEndpoint":s.serviceEndpoint||"https://example.com"
+      }))
+    };
+    if(method==='web'){
+      doc.id='did:web:'+domain;
+      doc.verificationMethod[0].id=doc.id+'#key-1';
+      doc.authentication[0]=doc.id+'#key-1';doc.assertionMethod[0]=doc.id+'#key-1';
+      doc.capabilityInvocation[0]=doc.id+'#key-1';doc.capabilityDelegation[0]=doc.id+'#key-1';
+      doc.service=doc.service.map(s=>({...s,id:doc.id+s.id.replace(id,'')}));
+    }
+
+    $('doc-result').style.display='';
+    typeTextFast($('doc-display'),formatJSON(doc));
+
+    renderKV('doc-meta',[
+      ['DID',doc.id,'teal'],
+      ['Method',method,''],
+      ['Key Type','JsonWebKey2020',''],
+      ['Algorithm',params.alg,'purple'],
+      ['Controller',ctrl===doc.id?'Self-controlled':ctrl,''],
+      ['Auth Methods','1',''],
+      ['Services',services.length.toString(),''],
+      ['Context','W3C DID Core 1.0','success'],
+      ['Created',new Date().toISOString(),''],
+    ]);
+
+    setFlowNode('doc','done');
+    window._docPubJwk=pubJwk;
+    window._docPrivJwk=privJwk;
+    window._docDID=doc.id;
+
+  }catch(e){alert('Error: '+e.message);}
+});
+</script>
+</body>
+</html>
